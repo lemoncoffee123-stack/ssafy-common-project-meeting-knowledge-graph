@@ -50,3 +50,13 @@ naver:
   client-secret: test-client-secret
   token-uri: https://nid.naver.com/oauth2.0/token
   userinfo-uri: https://openapi.naver.com/v1/nid/me
+
+# 운영과 헬스 노출 범위를 맞춘다
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

@@ -1,5 +1,7 @@
 package com.ssafy.projectree;
 
+import com.ssafy.projectree.domain.health.controller.HealthController;
+import com.ssafy.projectree.domain.health.service.HealthService;
 import com.ssafy.projectree.domain.member.controller.AuthController;
 import com.ssafy.projectree.domain.member.service.AuthService;
 import com.ssafy.projectree.domain.nodeCategory.controller.NodeCategoryController;
@@ -15,7 +17,8 @@ import tools.jackson.databind.ObjectMapper;
 @WebMvcTest(controllers = {
         AuthController.class,
         ProjectController.class,
-        NodeCategoryController.class
+        NodeCategoryController.class,
+        HealthController.class
 })
 public abstract class ControllerTestSupport {
 
@@ -33,5 +36,8 @@ public abstract class ControllerTestSupport {
 
     @MockitoBean
     protected NodeCategoryService nodeCategoryService;
+
+    @MockitoBean
+    protected HealthService healthService;
 
 }
