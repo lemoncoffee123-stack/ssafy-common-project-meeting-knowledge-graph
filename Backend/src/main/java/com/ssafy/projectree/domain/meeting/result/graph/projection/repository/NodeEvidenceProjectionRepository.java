@@ -1,15 +1,17 @@
 package com.ssafy.projectree.domain.meeting.result.graph.projection.repository;
 
 import com.ssafy.projectree.domain.meeting.result.graph.projection.entity.NodeEvidenceProjection;
+import com.ssafy.projectree.domain.meeting.result.graph.projection.entity.NodeEvidenceProjectionId;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.List;
 import java.util.Collection;
+import java.util.List;
 
-public interface NodeEvidenceProjectionRepository extends JpaRepository<NodeEvidenceProjection, String> {
+public interface NodeEvidenceProjectionRepository
+        extends JpaRepository<NodeEvidenceProjection, NodeEvidenceProjectionId> {
 
     List<NodeEvidenceProjection> findAllByNodeId(String nodeId);
 

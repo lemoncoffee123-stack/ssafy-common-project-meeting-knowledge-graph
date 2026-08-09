@@ -98,6 +98,34 @@ class AnalysisGraphProjectionApplierIntegrationTest extends IntegrationTestSuppo
     }
 
     @Test
+    void replacesProjectionWhenDifferentNodesShareSameEvidenceId() {
+        Fixture fixture = fixture();
+        ProjectGraphChangedPayload payload = payload(3);
+        String sharedEvidenceId = UUID.randomUUID().toString();
+        ProjectGraphSnapshot snapshot = snapshotWithSharedEvidence(
+                fixture,
+                payload.graphVersion(),
+                sharedEvidenceId
+        );
+
+        GraphProjectionApplyResult result = applier.apply(
+                event(fixture, payload),
+                payload,
+                snapshot
+        );
+
+        assertThat(result.completionResult()).isEqualTo(AnalysisTaskCompletionResult.APPLIED);
+        assertThat(nodeRepository.countByProjectId(fixture.projectId())).isEqualTo(2);
+        assertThat(evidenceRepository.count()).isEqualTo(2);
+        for (ProjectGraphSnapshotNode node : snapshot.nodes()) {
+            assertThat(evidenceRepository.findAllByNodeId(node.nodeId()))
+                    .singleElement()
+                    .extracting(evidence -> evidence.getEvidenceId())
+                    .isEqualTo(sharedEvidenceId);
+        }
+    }
+
+    @Test
     void staleGraphStillCompletesProcessingNodeButDoesNotReplaceProjection() {
         Fixture fixture = fixture();
         ProjectGraphSync sync = graphSyncRepository.findById(fixture.projectId())
@@ -213,6 +241,49 @@ class AnalysisGraphProjectionApplierIntegrationTest extends IntegrationTestSuppo
                         "title", "content", null, 1, now, now)),
                 List.of(new ProjectGraphSnapshotEvidence(UUID.randomUUID().toString(), nodeId, fixture.meetingId(),
                         "quote", null, null, null, 1)),
+                List.of()
+        );
+    }
+
+    private ProjectGraphSnapshot snapshotWithSharedEvidence(
+            Fixture fixture,
+            long graphVersion,
+            String sharedEvidenceId
+    ) {
+        Instant now = Instant.parse("2026-08-05T00:00:00Z");
+        String firstNodeId = UUID.randomUUID().toString();
+        String secondNodeId = UUID.randomUUID().toString();
+        List<ProjectGraphSnapshotNode> nodes = List.of(
+                new ProjectGraphSnapshotNode(
+                        firstNodeId, fixture.meetingId(), null, null,
+                        GraphNodeType.ACTION, GraphNodeCategory.BACKEND, GraphNodeState.ACTIVE,
+                        "first action", "content", null, 1, now, now
+                ),
+                new ProjectGraphSnapshotNode(
+                        secondNodeId, fixture.meetingId(), null, null,
+                        GraphNodeType.ACTION, GraphNodeCategory.BACKEND, GraphNodeState.ACTIVE,
+                        "second action", "content", null, 1, now, now
+                )
+        );
+        List<ProjectGraphSnapshotEvidence> evidences = List.of(
+                new ProjectGraphSnapshotEvidence(
+                        sharedEvidenceId, firstNodeId, fixture.meetingId(),
+                        "shared quote", "speaker", 0L, 100L, 1
+                ),
+                new ProjectGraphSnapshotEvidence(
+                        sharedEvidenceId, secondNodeId, fixture.meetingId(),
+                        "shared quote", "speaker", 0L, 100L, 1
+                )
+        );
+        return new ProjectGraphSnapshot(
+                1,
+                fixture.projectId(),
+                fixture.meetingId(),
+                fixture.commandId(),
+                graphVersion,
+                now,
+                nodes,
+                evidences,
                 List.of()
         );
     }

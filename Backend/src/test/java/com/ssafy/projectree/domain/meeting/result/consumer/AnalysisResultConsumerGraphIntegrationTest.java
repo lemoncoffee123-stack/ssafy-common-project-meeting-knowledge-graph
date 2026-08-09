@@ -126,6 +126,27 @@ class AnalysisResultConsumerGraphIntegrationTest {
     }
 
     @Test
+    void commitsAndAcknowledgesSnapshotWithEvidenceSharedByDifferentNodes() throws Exception {
+        Fixture fixture = fixture();
+        AnalysisResultEventEnvelope event = event(fixture, UUID.randomUUID().toString());
+        Message message = message(event, "shared-evidence");
+        when(sqsGateway.receiveMessages()).thenReturn(List.of(message));
+        when(snapshotLoader.load(any(), any())).thenReturn(snapshotWithSharedEvidence(fixture, 1));
+
+        consumer.consumeAvailable();
+
+        assertThat(meetingRepository.findById(fixture.meetingId()).orElseThrow().getNodeStatus())
+                .isEqualTo(AnalysisTaskStatus.SUCCEEDED);
+        assertThat(inboxRepository.count()).isEqualTo(1);
+        assertThat(nodeRepository.countByProjectId(fixture.projectId())).isEqualTo(2);
+        assertThat(evidenceRepository.count()).isEqualTo(2);
+        ProjectGraphSync sync = graphSyncRepository.findById(fixture.projectId()).orElseThrow();
+        assertThat(sync.getCurrentGraphVersion()).isEqualTo(1);
+        assertThat(sync.hasActiveCommand()).isFalse();
+        verify(sqsGateway).deleteMessage(message);
+    }
+
+    @Test
     void acknowledgesDuplicateWithoutLoadingSnapshotAgain() throws Exception {
         Fixture fixture = fixture();
         AnalysisResultEventEnvelope event = event(fixture, UUID.randomUUID().toString());
@@ -245,6 +266,39 @@ class AnalysisResultConsumerGraphIntegrationTest {
                         "title", "content", null, 1, now, now)),
                 List.of(new ProjectGraphSnapshotEvidence(UUID.randomUUID().toString(), nodeId, fixture.meetingId(),
                         "quote", null, null, null, 1)),
+                List.of()
+        );
+    }
+
+    private ProjectGraphSnapshot snapshotWithSharedEvidence(Fixture fixture, long graphVersion) {
+        Instant now = Instant.parse("2026-08-05T00:00:00Z");
+        String firstNodeId = UUID.randomUUID().toString();
+        String secondNodeId = UUID.randomUUID().toString();
+        String sharedEvidenceId = UUID.randomUUID().toString();
+        return new ProjectGraphSnapshot(
+                1, fixture.projectId(), fixture.meetingId(), fixture.commandId(), graphVersion, now,
+                List.of(
+                        new ProjectGraphSnapshotNode(
+                                firstNodeId, fixture.meetingId(), null, null,
+                                GraphNodeType.ACTION, GraphNodeCategory.BACKEND, GraphNodeState.ACTIVE,
+                                "speaker separation test", "content", null, 1, now, now
+                        ),
+                        new ProjectGraphSnapshotNode(
+                                secondNodeId, fixture.meetingId(), null, null,
+                                GraphNodeType.ACTION, GraphNodeCategory.BACKEND, GraphNodeState.ACTIVE,
+                                "CLOVA Speech integration", "content", null, 1, now, now
+                        )
+                ),
+                List.of(
+                        new ProjectGraphSnapshotEvidence(
+                                sharedEvidenceId, firstNodeId, fixture.meetingId(),
+                                "shared quote", "speaker", 0L, 100L, 1
+                        ),
+                        new ProjectGraphSnapshotEvidence(
+                                sharedEvidenceId, secondNodeId, fixture.meetingId(),
+                                "shared quote", "speaker", 0L, 100L, 1
+                        )
+                ),
                 List.of()
         );
     }

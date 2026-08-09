@@ -226,7 +226,8 @@ public class ProjectGraphSnapshotValidator {
             List<ProjectGraphSnapshotEvidence> evidences,
             Map<String, ProjectGraphSnapshotNode> nodesById
     ) {
-        Set<String> evidenceIds = new HashSet<>();
+        Set<NodeEvidenceKey> evidenceKeys = new HashSet<>();
+        Map<String, EvidenceIdentity> evidenceIdentityById = new HashMap<>();
         Map<String, Set<Integer>> ordersByNode = new HashMap<>();
         List<ProjectGraphSnapshotEvidence> normalized = new ArrayList<>();
         for (ProjectGraphSnapshotEvidence evidence : evidences) {
@@ -235,8 +236,11 @@ public class ProjectGraphSnapshotValidator {
             }
             String evidenceId = canonicalUuid(evidence.evidenceId(), "evidenceId");
             String nodeId = canonicalUuid(evidence.nodeId(), "evidence nodeId");
-            if (!evidenceIds.add(evidenceId) || !nodesById.containsKey(nodeId)) {
-                throw contract("Graph evidenceId must be unique and reference an existing node");
+            if (!nodesById.containsKey(nodeId)) {
+                throw contract("Graph evidence must reference an existing node");
+            }
+            if (!evidenceKeys.add(new NodeEvidenceKey(nodeId, evidenceId))) {
+                throw contract("Graph node-evidence pair must be unique");
             }
             if (evidence.meetingId() <= 0 || evidence.evidenceOrder() <= 0) {
                 throw contract("Graph evidence meetingId and evidenceOrder must be positive");
@@ -252,6 +256,20 @@ public class ProjectGraphSnapshotValidator {
             }
             if (!ordersByNode.computeIfAbsent(nodeId, ignored -> new HashSet<>()).add(evidence.evidenceOrder())) {
                 throw contract("Graph evidenceOrder must be unique per node");
+            }
+            EvidenceIdentity evidenceIdentity = new EvidenceIdentity(
+                    evidence.meetingId(),
+                    evidence.quoteText(),
+                    evidence.speakerLabel(),
+                    evidence.startMs(),
+                    evidence.endMs()
+            );
+            EvidenceIdentity existingIdentity = evidenceIdentityById.putIfAbsent(
+                    evidenceId,
+                    evidenceIdentity
+            );
+            if (existingIdentity != null && !existingIdentity.equals(evidenceIdentity)) {
+                throw contract("Graph evidenceId must reference consistent evidence content");
             }
             normalized.add(new ProjectGraphSnapshotEvidence(
                     evidenceId, nodeId, evidence.meetingId(), evidence.quoteText(), evidence.speakerLabel(),
@@ -295,6 +313,21 @@ public class ProjectGraphSnapshotValidator {
 
     private AnalysisResultContractException contract(String message) {
         return new AnalysisResultContractException(message);
+    }
+
+    private record NodeEvidenceKey(
+            String nodeId,
+            String evidenceId
+    ) {
+    }
+
+    private record EvidenceIdentity(
+            int meetingId,
+            String quoteText,
+            String speakerLabel,
+            Long startMs,
+            Long endMs
+    ) {
     }
 
     private enum VisitState {

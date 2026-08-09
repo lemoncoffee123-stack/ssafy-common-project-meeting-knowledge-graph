@@ -1,9 +1,12 @@
 package com.ssafy.projectree.domain.meeting.result.graph;
 
 import com.ssafy.projectree.domain.meeting.result.graph.projection.entity.NodeEvidenceProjection;
+import com.ssafy.projectree.domain.meeting.result.graph.projection.entity.NodeEvidenceProjectionId;
 import com.ssafy.projectree.domain.meeting.result.graph.projection.entity.ProjectGraphSync;
 import com.ssafy.projectree.domain.meeting.result.graph.projection.entity.ProjectNodeProjection;
 import jakarta.persistence.Column;
+import jakarta.persistence.Id;
+import jakarta.persistence.IdClass;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
@@ -12,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,6 +37,17 @@ class ProjectGraphProjectionSchemaTest {
                 assertThat(field.isAnnotationPresent(OneToOne.class)).isFalse();
             }
         }
+    }
+
+    @Test
+    void nodeEvidenceProjectionUsesNodeAndEvidenceCompositeIdentity() {
+        assertThat(NodeEvidenceProjection.class.getAnnotation(IdClass.class).value())
+                .isEqualTo(NodeEvidenceProjectionId.class);
+        assertThat(Arrays.stream(NodeEvidenceProjection.class.getDeclaredFields())
+                .filter(field -> field.isAnnotationPresent(Id.class))
+                .map(Field::getName)
+                .toList())
+                .containsExactlyInAnyOrder("nodeId", "evidenceId");
     }
 
     @Test

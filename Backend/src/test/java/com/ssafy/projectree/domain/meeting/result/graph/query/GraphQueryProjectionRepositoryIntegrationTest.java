@@ -61,7 +61,7 @@ class GraphQueryProjectionRepositoryIntegrationTest extends IntegrationTestSuppo
                 GraphNodeState.MERGED, first.getNodeId(), 2);
         saveEvidence("40000000-0000-0000-0000-000000000000", first.getNodeId(), 2);
         saveEvidence("30000000-0000-0000-0000-000000000000", first.getNodeId(), 1);
-        saveEvidence("50000000-0000-0000-0000-000000000000", second.getNodeId(), 1);
+        saveEvidence("30000000-0000-0000-0000-000000000000", second.getNodeId(), 1);
 
         assertThat(evidenceRepository.findAllByNodeIdOrderByEvidenceOrderAscEvidenceIdAsc(first.getNodeId()))
                 .extracting(NodeEvidenceProjection::getEvidenceId)
@@ -73,6 +73,10 @@ class GraphQueryProjectionRepositoryIntegrationTest extends IntegrationTestSuppo
                 .hasSize(3)
                 .extracting(NodeEvidenceProjection::getNodeId)
                 .containsOnly(first.getNodeId(), second.getNodeId());
+        assertThat(evidenceRepository.findAllByNodeIdOrderByEvidenceOrderAscEvidenceIdAsc(second.getNodeId()))
+                .singleElement()
+                .extracting(NodeEvidenceProjection::getEvidenceId)
+                .isEqualTo("30000000-0000-0000-0000-000000000000");
     }
 
     private ProjectNodeProjection saveNode(
