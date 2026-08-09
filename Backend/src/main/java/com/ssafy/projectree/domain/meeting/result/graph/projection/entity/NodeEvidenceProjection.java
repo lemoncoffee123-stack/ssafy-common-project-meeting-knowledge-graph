@@ -4,6 +4,7 @@ import com.ssafy.projectree.domain.meeting.result.graph.snapshot.ProjectGraphSna
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.IdClass;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
@@ -14,6 +15,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 @Entity
+@IdClass(NodeEvidenceProjectionId.class)
 @Table(
         name = "node_evidence_projection",
         indexes = {
@@ -26,11 +28,12 @@ import java.util.Objects;
 public class NodeEvidenceProjection {
 
     @Id
-    @Column(name = "evidence_id", nullable = false, length = 36)
-    private String evidenceId;
-
     @Column(name = "node_id", nullable = false, length = 36)
     private String nodeId;
+
+    @Id
+    @Column(name = "evidence_id", nullable = false, length = 36)
+    private String evidenceId;
 
     @Column(name = "meeting_id", nullable = false)
     private int meetingId;

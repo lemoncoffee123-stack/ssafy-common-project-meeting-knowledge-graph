@@ -74,6 +74,113 @@ class ProjectGraphSnapshotTest extends IntegrationTestSupport {
     }
 
     @Test
+    void acceptsSameEvidenceIdReferencedByDifferentNodes() {
+        Fixture fixture = fixture();
+        String evidenceId = UUID.randomUUID().toString();
+        ProjectGraphSnapshot snapshot = replaceEvidences(
+                fixture.snapshot(),
+                List.of(
+                        evidence(evidenceId, fixture.decisionId(), "shared quote", 1),
+                        evidence(evidenceId, fixture.actionId(), "shared quote", 1)
+                )
+        );
+
+        ProjectGraphSnapshot normalized = validator.validate(
+                fixture.event(),
+                fixture.payload(),
+                snapshot
+        );
+
+        assertThat(normalized.evidences())
+                .hasSize(2)
+                .extracting(ProjectGraphSnapshotEvidence::evidenceId)
+                .containsOnly(evidenceId);
+    }
+
+    @Test
+    void rejectsDuplicateNodeEvidencePairEvenWhenOrdersDiffer() {
+        Fixture fixture = fixture();
+        String evidenceId = UUID.randomUUID().toString();
+        ProjectGraphSnapshot snapshot = replaceEvidences(
+                fixture.snapshot(),
+                List.of(
+                        evidence(evidenceId, fixture.actionId(), "quote", 1),
+                        evidence(evidenceId, fixture.actionId(), "quote", 2)
+                )
+        );
+
+        assertThatThrownBy(() -> validator.validate(
+                fixture.event(),
+                fixture.payload(),
+                snapshot
+        ))
+                .isInstanceOf(AnalysisResultContractException.class)
+                .hasMessage("Graph node-evidence pair must be unique");
+    }
+
+    @Test
+    void rejectsInconsistentContentForSharedEvidenceId() {
+        Fixture fixture = fixture();
+        String evidenceId = UUID.randomUUID().toString();
+        ProjectGraphSnapshot snapshot = replaceEvidences(
+                fixture.snapshot(),
+                List.of(
+                        evidence(evidenceId, fixture.decisionId(), "AAA", 1),
+                        evidence(evidenceId, fixture.actionId(), "BBB", 1)
+                )
+        );
+
+        assertThatThrownBy(() -> validator.validate(
+                fixture.event(),
+                fixture.payload(),
+                snapshot
+        ))
+                .isInstanceOf(AnalysisResultContractException.class)
+                .hasMessage("Graph evidenceId must reference consistent evidence content");
+    }
+
+    @Test
+    void rejectsInconsistentSourceIdentityForSharedEvidenceId() {
+        Fixture fixture = fixture();
+        String evidenceId = UUID.randomUUID().toString();
+        ProjectGraphSnapshotEvidence original = evidence(
+                evidenceId,
+                fixture.decisionId(),
+                "shared quote",
+                1
+        );
+        List<ProjectGraphSnapshotEvidence> inconsistentVariants = List.of(
+                new ProjectGraphSnapshotEvidence(
+                        evidenceId, fixture.actionId(), 3, "shared quote", "speaker", 0L, 100L, 1
+                ),
+                new ProjectGraphSnapshotEvidence(
+                        evidenceId, fixture.actionId(), 2, "shared quote", "other speaker", 0L, 100L, 1
+                ),
+                new ProjectGraphSnapshotEvidence(
+                        evidenceId, fixture.actionId(), 2, "shared quote", "speaker", 1L, 100L, 1
+                ),
+                new ProjectGraphSnapshotEvidence(
+                        evidenceId, fixture.actionId(), 2, "shared quote", "speaker", 0L, 101L, 1
+                )
+        );
+
+        for (ProjectGraphSnapshotEvidence inconsistent : inconsistentVariants) {
+            ProjectGraphSnapshot snapshot = replaceEvidences(
+                    fixture.snapshot(),
+                    List.of(original, inconsistent)
+            );
+
+            assertThatThrownBy(() -> validator.validate(
+                    fixture.event(),
+                    fixture.payload(),
+                    snapshot
+            ))
+                    .isInstanceOf(AnalysisResultContractException.class)
+                    .hasMessage("Graph evidenceId must reference consistent evidence content");
+        }
+    }
+
+    @Test
     void acceptsNullMeetingForNodeContentUpdateAndRejectsMixedContract() {
         Fixture fixture = fixture();
         AnalysisResultEventEnvelope event = new AnalysisResultEventEnvelope(
@@ -174,6 +281,34 @@ class ProjectGraphSnapshotTest extends IntegrationTestSupport {
         return new ProjectGraphSnapshot(
                 snapshot.snapshotSchemaVersion(), snapshot.projectId(), snapshot.meetingId(), snapshot.commandId(),
                 snapshot.graphVersion(), snapshot.generatedAt(), nodes, snapshot.evidences(), snapshot.mergeRecords()
+        );
+    }
+
+    private ProjectGraphSnapshot replaceEvidences(
+            ProjectGraphSnapshot snapshot,
+            List<ProjectGraphSnapshotEvidence> evidences
+    ) {
+        return new ProjectGraphSnapshot(
+                snapshot.snapshotSchemaVersion(), snapshot.projectId(), snapshot.meetingId(), snapshot.commandId(),
+                snapshot.graphVersion(), snapshot.generatedAt(), snapshot.nodes(), evidences, snapshot.mergeRecords()
+        );
+    }
+
+    private ProjectGraphSnapshotEvidence evidence(
+            String evidenceId,
+            String nodeId,
+            String quoteText,
+            int evidenceOrder
+    ) {
+        return new ProjectGraphSnapshotEvidence(
+                evidenceId,
+                nodeId,
+                2,
+                quoteText,
+                "speaker",
+                0L,
+                100L,
+                evidenceOrder
         );
     }
 

@@ -15,6 +15,7 @@ import com.ssafy.projectree.domain.meeting.result.graph.event.GraphResultSourceT
 import com.ssafy.projectree.domain.meeting.result.graph.event.GraphSnapshotReference;
 import com.ssafy.projectree.domain.meeting.result.graph.event.ProjectGraphChangedPayload;
 import com.ssafy.projectree.domain.meeting.result.graph.projection.entity.NodeEvidenceProjection;
+import com.ssafy.projectree.domain.meeting.result.graph.projection.entity.NodeEvidenceProjectionId;
 import com.ssafy.projectree.domain.meeting.result.graph.projection.entity.ProjectGraphSync;
 import com.ssafy.projectree.domain.meeting.result.graph.projection.entity.ProjectNodeProjection;
 import com.ssafy.projectree.domain.meeting.result.graph.projection.repository.NodeEvidenceProjectionRepository;
@@ -98,7 +99,9 @@ class AnalysisGraphProjectionApplierHardeningIntegrationTest {
         });
 
         ProjectNodeProjection replacedNode = nodeRepository.findById(existing.nodeId()).orElseThrow();
-        NodeEvidenceProjection replacedEvidence = evidenceRepository.findById(existing.evidenceId()).orElseThrow();
+        NodeEvidenceProjection replacedEvidence = evidenceRepository.findById(
+                new NodeEvidenceProjectionId(existing.nodeId(), existing.evidenceId())
+        ).orElseThrow();
         assertThat(replacedNode.getTitle()).isEqualTo("new title");
         assertThat(replacedNode.getContent()).isEqualTo("new content");
         assertThat(replacedEvidence.getQuoteText()).isEqualTo("new quote");
@@ -141,7 +144,9 @@ class AnalysisGraphProjectionApplierHardeningIntegrationTest {
 
     private void assertRollbackState(Fixture fixture, ExistingProjection existing) {
         assertThat(nodeRepository.findById(existing.nodeId()).orElseThrow().getTitle()).isEqualTo("old title");
-        assertThat(evidenceRepository.findById(existing.evidenceId()).orElseThrow().getQuoteText()).isEqualTo("old quote");
+        assertThat(evidenceRepository.findById(
+                new NodeEvidenceProjectionId(existing.nodeId(), existing.evidenceId())
+        ).orElseThrow().getQuoteText()).isEqualTo("old quote");
         assertThat(inboxRepository.count()).isZero();
         assertThat(meetingRepository.findById(fixture.meetingId()).orElseThrow().getNodeStatus())
                 .isEqualTo(AnalysisTaskStatus.PROCESSING);

@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,6 +50,36 @@ class ProjectGraphProjectionRepositoryIntegrationTest extends IntegrationTestSup
         assertThat(nodeRepository.countByProjectId(projectId)).isZero();
     }
 
+    @Test
+    void storesSharedEvidenceForDifferentNodesAndDeletesOnlyRequestedNodeRelation() {
+        int projectId = 902;
+        String firstNodeId = UUID.randomUUID().toString();
+        String secondNodeId = UUID.randomUUID().toString();
+        String sharedEvidenceId = UUID.randomUUID().toString();
+        Instant syncedAt = Instant.now();
+        nodeRepository.saveAllAndFlush(List.of(
+                ProjectNodeProjection.from(projectId, node(firstNodeId), syncedAt),
+                ProjectNodeProjection.from(projectId, node(secondNodeId), syncedAt)
+        ));
+
+        evidenceRepository.saveAllAndFlush(List.of(
+                NodeEvidenceProjection.from(evidence(firstNodeId, sharedEvidenceId), syncedAt),
+                NodeEvidenceProjection.from(evidence(secondNodeId, sharedEvidenceId), syncedAt)
+        ));
+
+        assertThat(evidenceRepository.count()).isEqualTo(2);
+        assertThat(evidenceRepository.findAllByNodeId(firstNodeId)).hasSize(1);
+        assertThat(evidenceRepository.findAllByNodeId(secondNodeId)).hasSize(1);
+
+        evidenceRepository.deleteAllByNodeId(firstNodeId);
+
+        assertThat(evidenceRepository.countByNodeId(firstNodeId)).isZero();
+        assertThat(evidenceRepository.findAllByNodeId(secondNodeId))
+                .singleElement()
+                .extracting(NodeEvidenceProjection::getEvidenceId)
+                .isEqualTo(sharedEvidenceId);
+    }
+
     private ProjectGraphSnapshotNode node(String nodeId) {
         Instant now = Instant.now();
         return new ProjectGraphSnapshotNode(
@@ -58,8 +89,12 @@ class ProjectGraphProjectionRepositoryIntegrationTest extends IntegrationTestSup
     }
 
     private ProjectGraphSnapshotEvidence evidence(String nodeId) {
+        return evidence(nodeId, UUID.randomUUID().toString());
+    }
+
+    private ProjectGraphSnapshotEvidence evidence(String nodeId, String evidenceId) {
         return new ProjectGraphSnapshotEvidence(
-                UUID.randomUUID().toString(), nodeId, 1, "quote", null, null, null, 1
+                evidenceId, nodeId, 1, "quote", null, null, null, 1
         );
     }
 }
