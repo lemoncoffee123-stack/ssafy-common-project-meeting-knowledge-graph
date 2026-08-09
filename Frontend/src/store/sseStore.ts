@@ -25,7 +25,6 @@ export const useSseStore = create<SseState>((set, get) => ({
     );
 
     eventSource.addEventListener("connect", () => {
-      console.log("SSE 연결 성공");
       set({ connected: true });
     });
 
@@ -37,9 +36,7 @@ export const useSseStore = create<SseState>((set, get) => ({
       toast.info(notification.message, 3000);
     });
 
-    eventSource.onerror = (e) => {
-      console.error("SSE Error", e);
-
+    eventSource.onerror = () => {
       eventSource.close();
 
       // 닫아버리므로 재연결이 없다 — 알림이 더 안 온다는 걸 알려야 한다.
