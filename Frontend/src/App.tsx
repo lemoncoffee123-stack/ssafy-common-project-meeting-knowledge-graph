@@ -1,4 +1,6 @@
-import { Route, Routes } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { Route, Routes, useNavigate } from "react-router-dom";
+import { UNAUTHORIZED_EVENT } from "./api/apiClient";
 import Layout from "./layout/Layout";
 import AppLayout from "./layout/AppLayout";
 import ProjectLayout from "./layout/ProjectLayout";
@@ -20,8 +22,56 @@ import MeetingRecordList from "./page/Project/MeetingRecord/ui/MeetingRecordList
 import MeetingRecordDetail from "./page/Project/MeetingRecord/ui/MeetingRecordDetail";
 import MeetingOverlay from "./page/Project/Meeting/components/MeetingOverlay/MeetingOverlay";
 import ToastViewport from "./components/Toast/ToastViewport";
+import { setLoginRedirectPath } from "./page/Auth/hooks/useSocialLogin";
+import { useAuthStore } from "./store/authStore";
+import { useLoginModalStore } from "./store/loginModalStore";
+
+const isPrivatePath = (path: string) =>
+  path === "/home" ||
+  path === "/mypage" ||
+  path === "/projects" ||
+  path.startsWith("/projects/");
 
 function App() {
+  const navigate = useNavigate();
+  const name = useAuthStore((state) => state.name);
+  const logout = useAuthStore((state) => state.logout);
+  const openLoginModal = useLoginModalStore((state) => state.openLoginModal);
+  const isHandlingUnauthorized = useRef(false);
+
+  useEffect(() => {
+    if (name !== null) {
+      isHandlingUnauthorized.current = false;
+    }
+  }, [name]);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      const currentPath = window.location.pathname;
+
+      if (
+        isHandlingUnauthorized.current ||
+        !isPrivatePath(currentPath)
+      ) {
+        return;
+      }
+
+      isHandlingUnauthorized.current = true;
+      setLoginRedirectPath(
+        `${currentPath}${window.location.search}`,
+      );
+      logout();
+      openLoginModal();
+      navigate("/", { replace: true });
+    };
+
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+
+    return () => {
+      window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    };
+  }, [logout, navigate, openLoginModal]);
+
   return (
     <>
       <Routes>
