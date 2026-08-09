@@ -1,5 +1,7 @@
 const BASE_URL = import.meta.env.VITE_BASE_URL;
 
+export const UNAUTHORIZED_EVENT = "api:unauthorized";
+
 export interface ApiResponse<T> {
   data: T;
   message: string;
@@ -54,6 +56,10 @@ export const apiRequest = async <T>(
   const body: unknown = await response.json().catch(() => null);
 
   if (!response.ok || !body) {
+    if (response.status === 401) {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
+
     if (isErrorResponse(body)) {
       throw new ApiError(body.errorCode, body.errorMessage, body.status);
     }
